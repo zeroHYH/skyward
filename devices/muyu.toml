@@ -20,7 +20,6 @@ minimum_brightness = 1
 
 [firmware]
 partition = "modem"
-remoteproc = "adsp"
 
 [partitions]
 mounted = ["persist"]

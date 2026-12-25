@@ -5,7 +5,6 @@ use unicode_script::{Script, UnicodeScript};
 
 /// A feature or partition the search finds, and the page it opens.
 pub struct Entry {
-    pub requires_vibration: bool,
     pub title: Text,
     /// Where it lives, shown under the title.
     pub place: Text,
@@ -19,12 +18,7 @@ pub struct Entry {
 }
 
 const fn entry(title: Text, place: Text, screen: Screen, keys: Text) -> Entry {
-    Entry { title, place, screen, keys, requires_vibration: false }
-}
-
-const fn vibration(mut item: Entry) -> Entry {
-    item.requires_vibration = true;
-    item
+    Entry { title, place, screen, keys }
 }
 
 /// A title as the keyboard can type it: in small letters, each Latin
@@ -42,7 +36,7 @@ fn typed(title: &str) -> String {
 
 /// A partition, named the same in every language.
 const fn partition(name: &'static str, place: Text, screen: Screen) -> Entry {
-    Entry { title: same(name), place, screen, keys: same(""), requires_vibration: false }
+    Entry { title: same(name), place, screen, keys: same("") }
 }
 
 const HOME: Text = page::HOME;
@@ -73,11 +67,15 @@ pub const ENTRIES: &[Entry] = &[
     entry(texts::settings::DARK_MODE, SETTINGS, Screen::Settings, keys::DARK_MODE),
     entry(texts::settings::SCREEN_BRIGHTNESS, SETTINGS, Screen::Settings, keys::BRIGHTNESS),
     entry(page::SCREEN_TIMEOUT, SETTINGS, Screen::ScreenOff, keys::SCREEN_TIMEOUT),
-    vibration(entry(texts::settings::VIBRATION_INTENSITY, SETTINGS, Screen::Settings, keys::VIBRATION_INTENSITY)),
-    vibration(entry(texts::settings::TOUCH_VIBRATION, SETTINGS, Screen::Settings, keys::TOUCH_VIBRATION)),
+    entry(texts::settings::VIBRATION_INTENSITY, SETTINGS, Screen::Settings, keys::VIBRATION_INTENSITY),
+    entry(texts::settings::TOUCH_VIBRATION, SETTINGS, Screen::Settings, keys::TOUCH_VIBRATION),
     entry(texts::settings::FILE_TRANSFER, SETTINGS, Screen::Settings, keys::FILE_TRANSFER),
+    entry(texts::settings::ADB, SETTINGS, Screen::Settings, keys::ADB),
     entry(page::LANGUAGE, SETTINGS, Screen::Language, keys::LANGUAGE),
     entry(page::TIME_ZONE, SETTINGS, Screen::TimeZone, keys::TIME_ZONE),
+    // After the settings: in some languages its title holds their name,
+    // and whoever types that name looks for them.
+    entry(texts::wipe::RESET, page::WIPE, Screen::FactoryReset, keys::FACTORY_RESET),
     entry(page::REBOOT, HOME, Screen::Reboot, keys::REBOOT),
     entry(texts::slot::BOOT_SLOT, page::REBOOT, Screen::Slot, keys::SLOT),
     entry(page::ABOUT, SETTINGS, Screen::About, keys::ABOUT),
@@ -130,10 +128,6 @@ pub fn find(query: &str, l: Lang) -> Vec<&'static Entry> {
 /// a phone whose WLAN the recovery does not bring up has no WLAN page.
 pub fn find_on(query: &str, l: Lang, offers: impl Fn(Screen) -> bool) -> Vec<&'static Entry> {
     find(query, l).into_iter().filter(|e| offers(e.screen)).collect()
-}
-
-pub fn find_available(query: &str, l: Lang, offers: impl Fn(Screen) -> bool, vibration: bool) -> Vec<&'static Entry> {
-    find_on(query, l, offers).into_iter().filter(|e| vibration || !e.requires_vibration).collect()
 }
 
 #[cfg(test)]
@@ -192,6 +186,8 @@ mod tests {
     fn skyward_is_updated_from_its_own_page() {
         assert_eq!(titles("skyward"), ["Skyward 更新"]);
         assert_eq!(titles("gengxin"), ["系统更新", "Skyward 更新"]);
+        assert_eq!(titles("hfccsz"), ["恢复出厂设置"]);
+        assert_eq!(titles("设置"), ["设置", "恢复出厂设置"], "the settings come before a title that holds their name");
         assert!(find_on("skyward", Lang::Hans, |s| s != Screen::SkywardUpdate).is_empty());
     }
 
